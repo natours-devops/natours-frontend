@@ -15,7 +15,7 @@ pipeline {
     environment {
         AWS_REGION     = 'us-east-1'
         ECR_REGISTRY   = '772097700150.dkr.ecr.us-east-1.amazonaws.com'
-        ECR_REPOSITORY = 'natours-frontend'
+        ECR_REPOSITORY = 'natours-test'
         SSM_API_BASE_URL_PARAMETER = '/natours/frontend/VITE_API_BASE_URL'
         SSM_MAPBOX_TOKEN_PARAMETER = '/natours/frontend/VITE_MAPBOX_TOKEN'
     }
