@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -16,8 +17,12 @@ pipeline {
         AWS_REGION     = 'us-east-1'
         ECR_REGISTRY   = '772097700150.dkr.ecr.us-east-1.amazonaws.com'
         ECR_REPOSITORY = 'natours-frontend'
+
         SSM_API_BASE_URL_PARAMETER = '/natours/frontend/VITE_API_BASE_URL'
         SSM_MAPBOX_TOKEN_PARAMETER = '/natours/frontend/VITE_MAPBOX_TOKEN'
+
+        GITOPS_REPO = 'https://github.com/natours-devops/helm.git'
+        VALUES_FILE = 'charts/natours-frontend/values.yaml'
     }
 
     stages {
@@ -60,15 +65,15 @@ pipeline {
                       --output text)
 
                     if [[ -z "${VITE_API_BASE_URL//[[:space:]]/}" ]]; then
-                        echo 'The API base URL parameter must not be empty.' >&2
-                        exit 1
-                    fi
-                    if [[ "$VITE_MAPBOX_TOKEN" != pk.* ]]; then
-                        echo 'The Mapbox parameter must contain a public (pk.) token.' >&2
+                        echo "API base URL must not be empty" >&2
                         exit 1
                     fi
 
-                    # Vite embeds these values in the public browser bundle.
+                    if [[ "$VITE_MAPBOX_TOKEN" != pk.* ]]; then
+                        echo "Mapbox token must be a public (pk.) token" >&2
+                        exit 1
+                    fi
+
                     docker build \
                       --build-arg VITE_API_BASE_URL="$VITE_API_BASE_URL" \
                       --build-arg VITE_MAPBOX_TOKEN="$VITE_MAPBOX_TOKEN" \
@@ -112,15 +117,59 @@ pipeline {
                 '''
             }
         }
+
+        stage('Update GitOps Repository') {
+            steps {
+                withCredentials([
+                    gitUsernamePassword(
+                        credentialsId: 'natours-gitops-write'
+                    )
+                ]) {
+                    dir('gitops') {
+                        sh '''#!/bin/bash
+                            set -euo pipefail
+                            set +x
+
+                            git clone --branch main \
+                              "$GITOPS_REPO" .
+
+                            git config user.name "natours-jenkins"
+                            git config user.email "jenkins@natours.local"
+
+                            test -f "$VALUES_FILE"
+
+                            yq -i \
+                              '.image.tag = strenv(IMAGE_TAG)' \
+                              "$VALUES_FILE"
+
+                            git add "$VALUES_FILE"
+
+                            if git diff --cached --quiet; then
+                                echo "GitOps image tag already updated"
+                                exit 0
+                            fi
+
+                            git commit -m \
+                              "ci: update frontend image to ${IMAGE_TAG}"
+
+                            git pull --rebase origin main
+                            git push origin HEAD:main
+
+                            echo "Frontend GitOps repository updated!"
+                        '''
+                    }
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'frontend CI pipeline completed successfully!'
+            echo 'Frontend CI/CD pipeline completed successfully!'
         }
 
         failure {
-            echo 'CI pipeline failed. Check Jenkins console output.'
+            echo 'Frontend CI/CD pipeline failed. Check Jenkins console output.'
         }
 
         always {
