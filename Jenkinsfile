@@ -86,7 +86,7 @@ pipeline {
             steps {
                 sh '''
                     trivy image \
-                      --exit-code 0 \   
+                      --exit-code 0 \
                       --severity CRITICAL \ 
                       --ignore-unfixed \
                       --no-progress \
