@@ -127,7 +127,7 @@ export default function Header() {
   return (
     <StyledHeader>
       <Nav>
-        <NavEl to="/">Show all tours</NavEl>
+        <NavEl to="/">all tours</NavEl>
       </Nav>
 
       <Logo>
